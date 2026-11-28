@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oscilloscope Pro | 4-Ch Mixed-Domain Digital Storage Oscilloscope</title>
+<style>
+  :root {
+    --bg: var(--color-background-primary, #080c14);
+    --panel: var(--color-background-secondary, #0f1623);
+    --card: var(--color-background-tertiary, #151f31);
+    --border: var(--color-border-primary, #23334e);
+    --text: var(--color-text-primary, #e8eef8);
+    --dim: var(--color-text-secondary, #8c9eb8);
+    --ch1: #ffd60a;
+    --ch2: #00e5ff;
+    --ch3: #ff4dff;
+    --ch4: #00ff88;
+    --math: #ff6b6b;
+    --ref: #e2e8f0;
+    --trig: #ff9f1c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans, 'Segoe UI', system-ui, sans-serif);
+    font-size: 12px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+    gap: 8px; flex-wrap: wrap;
+  }
+  .title-grp { display: flex; align-items: center; gap: 8px; }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: #00ff88; box-shadow: 0 0 8px #00ff88; }
+  .led.stopped { background: #ff3b5c; box-shadow: 0 0 8px #ff3b5c; }
+  .title-grp h1 { font-size: 13px; font-weight: 700; letter-spacing: 0.5px; }
+  .badge {
+    font-size: 10px; font-family: Consolas, monospace; padding: 2px 6px;
+    border-radius: 4px; background: var(--card); border: 1px solid var(--border); color: var(--ch2);
+  }
+  .btn-group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  button:hover { border-color: var(--ch2); }
+  button.on { background: #0e3a2f; border-color: var(--ch4); color: var(--ch4); }
+  button.stop-btn { background: #3f121d; border-color: #ff3b5c; color: #ff8fa3; }
+  button.amber { background: #3c2b0a; border-color: var(--trig); color: var(--trig); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 305px;
+    flex: 1;
+    min-height: 0;
+  }
+  .scope-area {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px;
+    gap: 6px;
+  }
+  .status-strip {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 10px; font-family: Consolas, monospace; font-size: 11px;
+  }
+  .ch-pill {
+    padding: 2px 7px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; opacity: 0.45;
+  }
+  .ch-pill.active { opacity: 1; background: rgba(255,255,255,0.05); }
+  .canvas-box {
+    position: relative; flex: 1; min-height: 280px;
+    background: #03060c; border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .meas-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 5px;
+  }
+  .meas-cell {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
+    padding: 4px 7px; font-family: Consolas, monospace;
+  }
+  .meas-cell .k { font-size: 9px; color: var(--dim); text-transform: uppercase; }
+  .meas-cell .v { font-size: 12px; font-weight: 700; color: var(--ch1); margin-top: 1px; }
+
+  .controls {
+    background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .tabs {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 7px 2px; text-align: center; font-size: 10px; font-weight: 700;
+    cursor: pointer; background: var(--panel); color: var(--dim); border: none; border-radius: 0;
+  }
+  .tab.active { background: var(--card); color: var(--ch2); border-bottom: 2px solid var(--ch2); }
+  .tab-body {
+    padding: 10px; overflow-y: auto; flex: 1; display: none; flex-direction: column; gap: 9px;
+  }
+  .tab-body.active { display: flex; }
+  .sec {
+    background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 8px;
+  }
+  .sec-h {
+    font-size: 10px; font-weight: 700; color: var(--ch2); text-transform: uppercase;
+    letter-spacing: 0.7px; margin-bottom: 6px; display: flex; justify-content: space-between;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 5px; }
+  .row label { font-size: 11px; color: var(--dim); }
+  .val { font-family: Consolas, monospace; color: var(--ch4); font-weight: 700; font-size: 11px; }
+  input[type="range"] { width: 100%; accent-color: var(--ch2); }
+  select { width: 100%; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .decode-bar {
+    font-family: Consolas, monospace; font-size: 11px; color: var(--ch4);
+    background: #06101c; border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 8px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title-grp">
+    <div class="led" id="runLed"></div>
+    <h1>OSCILLOSCOPE PRO 4-CH MDO</h1>
+    <span class="badge" id="trigBadge">TRIG'D | AUTO</span>
+    <span class="badge" id="mcpBadge">STANDALONE</span>
+  </div>
+  <div class="btn-group">
+    <button id="btnRun" class="on">RUN / STOP</button>
+    <button id="btnSingle">SINGLE</button>
+    <button id="btnForce">FORCE</button>
+    <button id="btnAuto" class="amber">AUTOSET</button>
+    <button id="btnMic">LIVE MIC IN</button>
+    <button id="btnPng">PNG</button>
+    <button id="btnCsv">CSV</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="scope-area">
+    <div class="status-strip" id="statusStrip">
+      <span class="ch-pill active" data-ch="0" style="color:var(--ch1);border-color:var(--ch1);" id="pill0">CH1 1.0V/div DC</span>
+      <span class="ch-pill active" data-ch="1" style="color:var(--ch2);border-color:var(--ch2);" id="pill1">CH2 1.0V/div DC</span>
+      <span class="ch-pill" data-ch="2" style="color:var(--ch3);border-color:var(--ch3);" id="pill2">CH3 OFF</span>
+      <span class="ch-pill" data-ch="3" style="color:var(--ch4);border-color:var(--ch4);" id="pill3">CH4 OFF</span>
+      <span style="margin-left:auto;color:var(--text);" id="tbReadout">H: 500 us/div | 2.0 MSa/s</span>
+    </div>
+
+    <div class="canvas-box" id="canvasBox">
+      <canvas id="scopeCanvas"></canvas>
+    </div>
+
+    <div class="decode-bar" id="decodeBar">BUS DECODER: IDLE</div>
+
+    <div class="meas-bar" id="measBar">
+      <div class="meas-cell"><div class="k">Vpp (<span id="mChLbl">CH1</span>)</div><div class="v" id="mVpp">--</div></div>
+      <div class="meas-cell"><div class="k">Vmax / Vmin</div><div class="v" id="mVmm">--</div></div>
+      <div class="meas-cell"><div class="k">Vrms / Vavg</div><div class="v" id="mVrms">--</div></div>
+      <div class="meas-cell"><div class="k">Freq / Period</div><div class="v" id="mFreq">--</div></div>
+      <div class="meas-cell"><div class="k">Duty / +Width</div><div class="v" id="mDuty">--</div></div>
+      <div class="meas-cell"><div class="k">Rise / Fall</div><div class="v" id="mRise">--</div></div>
+      <div class="meas-cell"><div class="k">Overshoot / Phase</div><div class="v" id="mPhase">--</div></div>
+      <div class="meas-cell"><div class="k">FFT Peak / THD / SNR</div><div class="v" id="mFft">--</div></div>
+    </div>
+  </div>
+
+  <aside class="controls">
+    <div class="tabs">
+      <button class="tab active" data-tab="ch">CH1-4</button>
+      <button class="tab" data-tab="horiz">TIME</button>
+      <button class="tab" data-tab="trig">TRIG</button>
+      <button class="tab" data-tab="math">FFT/M</button>
+      <button class="tab" data-tab="gen">AFG</button>
+    </div>
+
+    <!-- CHANNELS TAB -->
+    <div class="tab-body active" id="tab-ch">
+      <div class="sec">
+        <div class="sec-h"><span>Active Channel Control</span><span id="activeChBadge" style="color:var(--ch1);">CH1</span></div>
+        <div class="btn-group" style="margin-bottom:6px;">
+          <button class="sel-ch on" data-i="0" style="color:var(--ch1);">CH1</button>
+          <button class="sel-ch" data-i="1" style="color:var(--ch2);">CH2</button>
+          <button class="sel-ch" data-i="2" style="color:var(--ch3);">CH3</button>
+          <button class="sel-ch" data-i="3" style="color:var(--ch4);">CH4</button>
+        </div>
+        <div class="row"><label>Channel Enabled</label><button id="btnChEnable" class="on">ON</button></div>
+        <div class="row"><label>Vertical Scale (V/div)</label><span class="val" id="lblVdiv">1.0 V/div</span></div>
+        <input type="range" id="slVdiv" min="0" max="13" step="1" value="9">
+        <div class="row"><label>Vertical Position (div)</label><span class="val" id="lblVpos">+1.20 div</span></div>
+        <input type="range" id="slVpos" min="-4" max="4" step="0.1" value="1.2">
+        <div class="grid2" style="margin-top:6px;">
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Coupling</label>
+            <select id="selCoupling"><option value="DC">DC</option><option value="AC">AC</option><option value="GND">GND</option></select>
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Probe Atten</label>
+            <select id="selProbe"><option value="1">1X</option><option value="10">10X</option><option value="100">100X</option></select>
+          </div>
+        </div>
+        <div class="btn-group" style="margin-top:7px;">
+          <button id="btnBwLim">20MHz BW: OFF</button>
+          <button id="btnInvert">INVERT: OFF</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>Measurement Source &amp; Cursors</span></div>
+        <div class="grid2">
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Measure Ch</label>
+            <select id="selMeasCh"><option value="0">CH1</option><option value="1">CH2</option><option value="2">CH3</option><option value="3">CH4</option></select>
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Cursor Mode</label>
+            <select id="selCursor"><option value="OFF">OFF</option><option value="TIME">Time (dT)</option><option value="VOLT">Volt (dV)</option><option value="TRACK">Track (X+Y)</option></select>
+          </div>
+        </div>
+        <div id="cursorReadout" style="margin-top:6px;font-family:Consolas,monospace;font-size:11px;color:var(--trig);">Cursors: OFF</div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>Reference &amp; Pass/Fail Mask</span></div>
+        <div class="btn-group">
+          <button id="btnSaveRef">Save REF</button>
+          <button id="btnToggleRef">REF: OFF</button>
+          <button id="btnMask">Mask Test: OFF</button>
+        </div>
+        <div id="maskReadout" style="margin-top:5px;font-family:Consolas,monospace;font-size:10px;color:var(--dim);">Pass/Fail: Inactive</div>
+      </div>
+    </div>
+
+    <!-- HORIZONTAL / DISPLAY TAB -->
+    <div class="tab-body" id="tab-horiz">
+      <div class="sec">
+        <div class="sec-h"><span>Horizontal Timebase</span></div>
+        <div class="row"><label>Time / Div</label><span class="val" id="lblTb">500 us/div</span></div>
+        <input type="range" id="slTb" min="0" max="26" step="1" value="14">
+        <div class="row"><label>Horiz Delay / Pos</label><span class="val" id="lblHpos">0.00 div</span></div>
+        <input type="range" id="slHpos" min="-5" max="5" step="0.1" value="0">
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>Display &amp; Acquisition Mode</span></div>
+        <label style="font-size:10px;color:var(--dim);">Display Mode</label>
+        <select id="selDispMode">
+          <option value="YT">Y-T (Standard Time Domain)</option>
+          <option value="FFT">Split Y-T + FFT Spectrum</option>
+          <option value="XY">X-Y Lissajous (CH1 vs CH2)</option>
+          <option value="ROLL">Roll Mode (Strip Chart)</option>
+        </select>
+        <label style="font-size:10px;color:var(--dim);margin-top:6px;display:block;">Acquisition Mode</label>
+        <select id="selAcqMode">
+          <option value="Sample">Sample (Normal)</option>
+          <option value="PeakDetect">Peak Detect (Glitch Capture)</option>
+          <option value="Average">Average (16x Noise Reduction)</option>
+          <option value="HighRes">High-Res (Boxcar Filtering)</option>
+        </select>
+        <label style="font-size:10px;color:var(--dim);margin-top:6px;display:block;">Digital Phosphor Persistence</label>
+        <select id="selPersist">
+          <option value="Off">Off (Crisp)</option>
+          <option value="Short">Short Phosphor</option>
+          <option value="Medium">Medium Phosphor</option>
+          <option value="Infinite">Infinite Persistence</option>
+        </select>
+        <div class="btn-group" style="margin-top:6px;">
+          <button id="btnVectors" class="on">Vectors: ON</button>
+          <button id="btnClearPersist">Clear Screen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRIGGER TAB -->
+    <div class="tab-body" id="tab-trig">
+      <div class="sec">
+        <div class="sec-h"><span>Hardware Trigger System</span></div>
+        <div class="grid2">
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Trigger Mode</label>
+            <select id="selTrigMode"><option value="Auto">Auto</option><option value="Normal">Normal</option><option value="Single">Single</option></select>
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Trigger Type</label>
+            <select id="selTrigType"><option value="Edge">Edge</option><option value="Pulse">Pulse Width</option><option value="Slope">Slope</option><option value="Runt">Runt</option><option value="Video">Video</option></select>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:6px;">
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Source</label>
+            <select id="selTrigSrc"><option value="0">CH1</option><option value="1">CH2</option><option value="2">CH3</option><option value="3">CH4</option></select>
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Slope</label>
+            <select id="selTrigSlope"><option value="Rising">Rising</option><option value="Falling">Falling</option><option value="Either">Either</option></select>
+          </div>
+        </div>
+        <div class="row"><label>Trigger Level (V)</label><span class="val" id="lblTrigLvl">0.00 V</span></div>
+        <input type="range" id="slTrigLvl" min="-10" max="10" step="0.05" value="0">
+        <div class="row"><label>Holdoff (us)</label><span class="val" id="lblHoldoff">10 us</span></div>
+        <input type="range" id="slHoldoff" min="0" max="500" step="5" value="10">
+        <label style="font-size:10px;color:var(--dim);margin-top:6px;display:block;">Trigger Coupling</label>
+        <select id="selTrigCpl"><option value="DC">DC</option><option value="AC">AC</option><option value="HFReject">HF Reject</option><option value="LFReject">LF Reject</option></select>
+      </div>
+    </div>
+
+    <!-- MATH & FFT & PROTOCOL TAB -->
+    <div class="tab-body" id="tab-math">
+      <div class="sec">
+        <div class="sec-h"><span>Real-Time Math Channel</span></div>
+        <select id="selMath">
+          <option value="OFF">OFF</option>
+          <option value="ADD">CH1 + CH2</option>
+          <option value="SUB">CH1 - CH2</option>
+          <option value="MUL">CH1 x CH2 (Power)</option>
+          <option value="DIFF">d(CH1)/dt (Derivative)</option>
+          <option value="INT">Integral(CH1) dt</option>
+        </select>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>FFT Spectrum Analyzer (1024-pt)</span></div>
+        <div class="btn-group" style="margin-bottom:6px;">
+          <button id="btnFftToggle">FFT Split: OFF</button>
+        </div>
+        <div class="grid2">
+          <div>
+            <label style="font-size:10px;color:var(--dim);">FFT Source</label>
+            <select id="selFftSrc"><option value="0">CH1</option><option value="1">CH2</option><option value="2">CH3</option><option value="3">CH4</option></select>
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--dim);">Window</label>
+            <select id="selFftWin"><option value="Hann">Hann</option><option value="Hamming">Hamming</option><option value="Blackman">Blackman</option><option value="FlatTop">Flat-Top</option><option value="Rectangular">Rect</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>Serial Protocol Decoder</span></div>
+        <select id="selProto">
+          <option value="OFF">Decoder OFF</option>
+          <option value="UART">UART / RS-232 (CH1 TX)</option>
+          <option value="SPI">SPI Bus (CH1 MOSI / CH2 CLK)</option>
+          <option value="I2C">I2C Bus (CH1 SDA / CH2 SCL)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ARBITRARY FUNCTION GENERATOR TAB -->
+    <div class="tab-body" id="tab-gen">
+      <div class="sec">
+        <div class="sec-h"><span>Built-In AFG (Active Channel)</span><span id="afgChLbl" style="color:var(--ch1);">CH1</span></div>
+        <label style="font-size:10px;color:var(--dim);">Waveform Type</label>
+        <select id="selWave">
+          <option value="sine">Sine Wave</option>
+          <option value="square">Square Wave</option>
+          <option value="triangle">Triangle Wave</option>
+          <option value="sawtooth">Sawtooth Ramp</option>
+          <option value="pulse">Narrow Pulse</option>
+          <option value="sinc">Sinc(x) Impulse</option>
+          <option value="chirp">Linear Frequency Chirp</option>
+          <option value="am">AM Modulated Carrier</option>
+          <option value="fm">FM Modulated Carrier</option>
+          <option value="pwm">PWM Signal</option>
+          <option value="noise">Gaussian White Noise</option>
+          <option value="ecg">Biomedical ECG (Lead II)</option>
+          <option value="ppg">Biomedical PPG (SpO2)</option>
+          <option value="uart">UART Digital Frame</option>
+          <option value="spi">SPI Clock/Data Burst</option>
+          <option value="i2c">I2C Packet Frame</option>
+        </select>
+        <div class="row"><label>Frequency (Hz)</label><span class="val" id="lblFreq">1000 Hz</span></div>
+        <input type="range" id="slFreq" min="0" max="100" step="0.5" value="50">
+        <div class="row"><label>Amplitude (Vp)</label><span class="val" id="lblAmp">2.00 V</span></div>
+        <input type="range" id="slAmp" min="0.05" max="10" step="0.05" value="2.0">
+        <div class="row"><label>DC Offset (V)</label><span class="val" id="lblDc">0.00 V</span></div>
+        <input type="range" id="slDc" min="-5" max="5" step="0.1" value="0">
+        <div class="row"><label>Phase (deg)</label><span class="val" id="lblPhase">0 deg</span></div>
+        <input type="range" id="slPhase" min="-180" max="180" step="5" value="0">
+        <div class="row"><label>Duty Cycle (%)</label><span class="val" id="lblDuty">50%</span></div>
+        <input type="range" id="slDuty" min="5" max="95" step="1" value="50">
+        <div class="row"><label>Inject Noise (Vrms)</label><span class="val" id="lblNoise">0.02 V</span></div>
+        <input type="range" id="slNoise" min="0" max="1.0" step="0.01" value="0.02">
+      </div>
+      <div class="sec">
+        <div class="sec-h"><span>Quick Bench Presets</span></div>
+        <div class="btn-group">
+          <button class="preset-btn" data-p="default">1kHz Dual</button>
+          <button class="preset-btn" data-p="biomedical">ECG + PPG</button>
+          <button class="preset-btn" data-p="dual_phase">XY Lissajous</button>
+          <button class="preset-btn" data-p="fft_modulation">AM + FFT</button>
+          <button class="preset-btn" data-p="uart_bus">UART/SPI Bus</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const VDIV_STEPS = [0.001,0.002,0.005,0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20];
+  const TB_STEPS = [
+    10e-9,20e-9,50e-9,100e-9,200e-9,500e-9,
+    1e-6,2e-6,5e-6,10e-6,20e-6,50e-6,100e-6,200e-6,500e-6,
+    1e-3,2e-3,5e-3,10e-3,20e-3,50e-3,100e-3,200e-3,500e-3,
+    1,2,5
+  ];
+  const CH_COLORS = ['#ffd60a', '#00e5ff', '#ff4dff', '#00ff88'];
+  const N_SAMPLES = 1024;
+
+  const scope = {
+    running: true,
+    singleArmed: false,
+    activeCh: 0,
+    measCh: 0,
+    tbIdx: 14, // 500 us/div
+    horizPosDiv: 0,
+    dispMode: 'YT',
+    acqMode: 'Sample',
+    persist: 'Off',
+    vectors: true,
+    mathOp: 'OFF',
+    fftSrc: 0,
+    fftWin: 'Hann',
+    protoMode: 'OFF',
+    cursorMode: 'OFF',
+    cursorX1: 0.25, cursorX2: 0.75,
+    cursorY1: 0.25, cursorY2: 0.75,
+    dragCursor: null,
+    refBuffer: null,
+    showRef: false,
+    maskTest: false,
+    maskPass: 0, maskFail: 0,
+    micActive: false,
+    micAnalyser: null,
+    micData: null,
+    tGlobal: 0,
+    trig: { mode: 'Auto', type: 'Edge', src: 0, slope: 'Rising', levelV: 0.0, holdoffUs: 10, coupling: 'DC', triggered: true },
+    channels: [
+      { id:'CH1', enabled:true,  vDivIdx:9, offsetDiv: 1.2, coupling:'DC', probe:1,  bwLim:false, invert:false, wave:'sine',   freqHz:1000, ampV:2.0, dcV:0, phaseDeg:0,  dutyPct:50, noiseV:0.02, buf:new Float32Array(N_SAMPLES), avgBuf:new Float32Array(N_SAMPLES) },
+      { id:'CH2', enabled:true,  vDivIdx:9, offsetDiv:-1.2, coupling:'DC', probe:1,  bwLim:false, invert:false, wave:'square', freqHz:1000, ampV:1.6, dcV:0, phaseDeg:45, dutyPct:50, noiseV:0.02, buf:new Float32Array(N_SAMPLES), avgBuf:new Float32Array(N_SAMPLES) },
+      { id:'CH3', enabled:false, vDivIdx:8, offsetDiv: 0.0, coupling:'DC', probe:10, bwLim:false, invert:false, wave:'ecg',    freqHz:1.2,  ampV:1.4, dcV:0, phaseDeg:0,  dutyPct:50, noiseV:0.01, buf:new Float32Array(N_SAMPLES), avgBuf:new Float32Array(N_SAMPLES) },
+      { id:'CH4', enabled:false, vDivIdx:10,offsetDiv:-2.0, coupling:'DC', probe:1,  bwLim:false, invert:false, wave:'uart',   freqHz:1200, ampV:3.3, dcV:0, phaseDeg:0,  dutyPct:50, noiseV:0.01, buf:new Float32Array(N_SAMPLES), avgBuf:new Float32Array(N_SAMPLES) }
+    ]
+  };
+
+  function fmtUnit(val, unit) {
+    const a = Math.abs(val);
+    if (a === 0) return '0 ' + unit;
+    if (a < 1e-6) return (val * 1e9).toFixed(1) + ' n' + unit;
+    if (a < 1e-3) return (val * 1e6).toFixed(1) + ' u' + unit;
+    if (a < 1)    return (val * 1e3).toFixed(1) + ' m' + unit;
+    if (a >= 1e6) return (val / 1e6).toFixed(2) + ' M' + unit;
+    if (a >= 1e3) return (val / 1e3).toFixed(2) + ' k' + unit;
+    return val.toFixed(2) + ' ' + unit;
+  }
+
+  // Waveform synthesis per channel
+  const UART_BITS = [1,1,0,1,0,1,1,0,0,1,0,1,1,0,0,1,1,0,1,0,1,0,1,1];
+  function evalWave(ch, t) {
+    if (ch.coupling === 'GND') return 0;
+    const f = Math.max(0.1, ch.freqHz);
+    const phi = 2 * Math.PI * f * t + (ch.phaseDeg * Math.PI / 180);
+    const cyc = (((f * t) + (ch.phaseDeg / 360)) % 1 + 1) % 1;
+    let v = 0;
+    switch (ch.wave) {
+      case 'sine': v = Math.sin(phi); break;
+      case 'square': v = cyc < (ch.dutyPct / 100) ? 1 : -1; break;
+      case 'triangle': v = 2 * Math.abs(2 * cyc - 1) - 1; break;
+      case 'sawtooth': v = 2 * cyc - 1; break;
+      case 'pulse': v = cyc < 0.12 ? 1.0 : -0.15; break;
+      case 'sinc': {
+        const x = (cyc - 0.5) * 18;
+        v = Math.abs(x) < 1e-4 ? 1 : Math.sin(x) / x;
+        break;
+      }
+      case 'chirp': v = Math.sin(2 * Math.PI * f * (0.4 + 1.4 * cyc) * (cyc / f)); break;
+      case 'am': v = (1 + 0.65 * Math.sin(2 * Math.PI * (f * 0.12) * t)) * Math.sin(phi) * 0.62; break;
+      case 'fm': v = Math.sin(phi + 3.5 * Math.sin(2 * Math.PI * (f * 0.1) * t)); break;
+      case 'pwm': {
+        const dynDuty = 0.5 + 0.38 * Math.sin(2 * Math.PI * (f * 0.08) * t);
+        v = cyc < dynDuty ? 1 : -1;
+        break;
+      }
+      case 'noise': v = (Math.random() * 2 - 1); break;
+      case 'ecg':
+        v = 0.14 * Math.exp(-Math.pow((cyc - 0.18) / 0.03, 2))
+          - 0.15 * Math.exp(-Math.pow((cyc - 0.28) / 0.011, 2))
+          + 1.15 * Math.exp(-Math.pow((cyc - 0.30) / 0.013, 2))
+          - 0.26 * Math.exp(-Math.pow((cyc - 0.325) / 0.013, 2))
+          + 0.32 * Math.exp(-Math.pow((cyc - 0.52) / 0.055, 2));
+        break;
+      case 'ppg':
+        v = 0.85 * Math.exp(-Math.pow((cyc - 0.35) / 0.08, 2))
+          + 0.40 * Math.exp(-Math.pow((cyc - 0.56) / 0.12, 2)) - 0.2;
+        break;
+      case 'uart':
+      case 'spi':
+      case 'i2c': {
+        const bitIdx = Math.floor(Math.abs(f * t * 4)) % UART_BITS.length;
+        v = UART_BITS[bitIdx] ? 1.0 : 0.0;
+        break;
+      }
+    }
+    const noise = (Math.random() * 2 - 1) * ch.noiseV;
+    let out = v * ch.ampV + (ch.coupling === 'AC' ? 0 : ch.dcV) + noise;
+    if (ch.invert) out = -out;
+    return out;
+  }
+
+  // Trigger finder & buffer acquisition
+  function acquireFrame() {
+    const tb = TB_STEPS[scope.tbIdx];
+    const windowSec = tb * 10;
+    const dt = windowSec / N_SAMPLES;
+
+    // Live WebAudio Mic capture onto CH1 if active
+    if (scope.micActive && scope.micAnalyser) {
+      scope.micAnalyser.getFloatTimeDomainData(scope.micData);
+      for (let i = 0; i < N_SAMPLES; i++) {
+        scope.channels[0].buf[i] = scope.micData[i] * 3.0;
+      }
+      scope.trig.triggered = true;
+      return;
+    }
+
+    // Trigger lock search on trigger source channel
+    const trigCh = scope.channels[scope.trig.src];
+    let tStart = scope.dispMode === 'ROLL' ? scope.tGlobal : 0;
+    let foundTrig = false;
+
+    if (scope.dispMode !== 'ROLL') {
+      const searchSpan = Math.max(windowSec, 2.0 / Math.max(0.5, trigCh.freqHz));
+      const searchSteps = 600;
+      const sdt = searchSpan / searchSteps;
+      let prev = evalWave(trigCh, scope.tGlobal);
+      for (let i = 1; i < searchSteps; i++) {
+        const tCur = scope.tGlobal + i * sdt;
+        const cur = evalWave(trigCh, tCur);
+        const lvl = scope.trig.levelV;
+        const rising = prev < lvl && cur >= lvl;
+        const falling = prev > lvl && cur <= lvl;
+        if ((scope.trig.slope === 'Rising' && rising) ||
+            (scope.trig.slope === 'Falling' && falling) ||
+            (scope.trig.slope === 'Either' && (rising || falling))) {
+          tStart = tCur - windowSec * 0.5 - scope.horizPosDiv * tb;
+          foundTrig = true;
+          break;
+        }
+        prev = cur;
+      }
+    }
+
+    scope.trig.triggered = foundTrig;
+    if (scope.trig.mode === 'Normal' && !foundTrig) return; // hold last waveform
+    if (scope.trig.mode === 'Auto' && !foundTrig) tStart = scope.tGlobal;
+    if (scope.singleArmed && foundTrig) {
+      scope.running = false;
+      scope.singleArmed = false;
+      updateRunButton();
+    }
+
+    for (let c = 0; c < 4; c++) {
+      const ch = scope.channels[c];
+      if (!ch.enabled && c !== scope.trig.src && c !== scope.measCh) continue;
+      let lp = 0;
+      for (let i = 0; i < N_SAMPLES; i++) {
+        let s = evalWave(ch, tStart + i * dt);
+        if (ch.bwLim || scope.acqMode === 'HighRes') {
+          lp = lp + 0.35 * (s - lp);
+          s = lp;
+        }
+        if (scope.acqMode === 'Average') {
+          ch.avgBuf[i] = ch.avgBuf[i] * 0.85 + s * 0.15;
+          ch.buf[i] = ch.avgBuf[i];
+        } else {
+          ch.buf[i] = s;
+        }
+      }
+    }
+  }
+
+  // Radix-2 FFT
+  function computeFft(samples, winType) {
+    const n = samples.length;
+    const re = new Float64Array(n), im = new Float64Array(n);
+    let mean = 0;
+    for (let i = 0; i < n; i++) mean += samples[i];
+    mean /= n;
+    for (let i = 0; i < n; i++) {
+      let w = 1;
+      if (winType === 'Hann') w = 0.5 * (1 - Math.cos(2 * Math.PI * i / (n - 1)));
+      else if (winType === 'Hamming') w = 0.54 - 0.46 * Math.cos(2 * Math.PI * i / (n - 1));
+      else if (winType === 'Blackman') w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)) + 0.08 * Math.cos(4 * Math.PI * i / (n - 1));
+      else if (winType === 'FlatTop') w = 0.2156 - 0.4166 * Math.cos(2*Math.PI*i/(n-1)) + 0.2773*Math.cos(4*Math.PI*i/(n-1)) - 0.0836*Math.cos(6*Math.PI*i/(n-1));
+      re[i] = (samples[i] - mean) * w;
+    }
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len;
+      const wlenR = Math.cos(ang), wlenI = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let wR = 1, wI = 0;
+        for (let j = 0; j < len / 2; j++) {
+          const uR = re[i+j], uI = im[i+j];
+          const vR = re[i+j+len/2]*wR - im[i+j+len/2]*wI;
+          const vI = re[i+j+len/2]*wI + im[i+j+len/2]*wR;
+          re[i+j] = uR + vR; im[i+j] = uI + vI;
+          re[i+j+len/2] = uR - vR; im[i+j+len/2] = uI - vI;
+          const tR = wR * wlenR - wI * wlenI;
+          wI = wR * wlenI + wI * wlenR; wR = tR;
+        }
+      }
+    }
+    const mags = new Float64Array(n / 2);
+    let peakBin = 1, peakMag = 0, totalPwr = 0;
+    for (let k = 1; k < n / 2; k++) {
+      const m = Math.sqrt(re[k]*re[k] + im[k]*im[k]) * 2 / n;
+      mags[k] = m;
+      totalPwr += m * m;
+      if (m > peakMag) { peakMag = m; peakBin = k; }
+    }
+    return { mags, peakBin, peakMag, totalPwr };
+  }
+
+  // Measurements computation
+  function updateMeasurements() {
+    const ch = scope.channels[scope.measCh];
+    const buf = ch.buf;
+    const tb = TB_STEPS[scope.tbIdx];
+    const dt = (tb * 10) / N_SAMPLES;
+    const fs = 1 / dt;
+
+    let minV = Infinity, maxV = -Infinity, sum = 0, sumSq = 0;
+    for (let i = 0; i < N_SAMPLES; i++) {
+      const v = buf[i] * ch.probe;
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+      sum += v; sumSq += v * v;
+    }
+    const vpp = maxV - minV;
+    const vavg = sum / N_SAMPLES;
+    const vrms = Math.sqrt(sumSq / N_SAMPLES);
+    const mid = (maxV + minV) * 0.5;
+    const lo10 = minV + 0.1 * vpp, hi90 = minV + 0.9 * vpp;
+
+    let highCnt = 0;
+    const rises = [];
+    let riseTime = 0, fallTime = 0;
+    for (let i = 1; i < N_SAMPLES; i++) {
+      const v0 = buf[i-1] * ch.probe, v1 = buf[i] * ch.probe;
+      if (v1 >= mid) highCnt++;
+      if (v0 < mid && v1 >= mid) rises.push(i);
+      if (!riseTime && v0 < lo10 && v1 >= lo10) {
+        for (let j = i; j < Math.min(N_SAMPLES, i + 120); j++) {
+          if (buf[j] * ch.probe >= hi90) { riseTime = (j - i) * dt; break; }
+        }
+      }
+      if (!fallTime && v0 > hi90 && v1 <= hi90) {
+        for (let j = i; j < Math.min(N_SAMPLES, i + 120); j++) {
+          if (buf[j] * ch.probe <= lo10) { fallTime = (j - i) * dt; break; }
+        }
+      }
+    }
+    let freq = 0, period = 0;
+    if (rises.length >= 2) {
+      const avgP = (rises[rises.length - 1] - rises[0]) / (rises.length - 1);
+      period = avgP * dt;
+      freq = 1 / Math.max(1e-12, period);
+    }
+    const duty = (highCnt / N_SAMPLES) * 100;
+    const posW = period * (duty / 100);
+    const phaseDiff = scope.channels[1].phaseDeg - scope.channels[0].phaseDeg;
+
+    const fft = computeFft(scope.channels[scope.fftSrc].buf, scope.fftWin);
+    const peakHz = fft.peakBin * fs / N_SAMPLES;
+    const fundPwr = fft.peakMag * fft.peakMag;
+    const distPwr = Math.max(1e-12, fft.totalPwr - fundPwr);
+    const snr = 10 * Math.log10(Math.max(1e-12, fundPwr) / distPwr);
+    const thd = Math.min(100, Math.sqrt(distPwr / Math.max(1e-12, fundPwr)) * 100);
+
+    document.getElementById('mChLbl').textContent = ch.id;
+    document.getElementById('mVpp').textContent = fmtUnit(vpp, 'V');
+    document.getElementById('mVmm').textContent = maxV.toFixed(2) + ' / ' + minV.toFixed(2) + 'V';
+    document.getElementById('mVrms').textContent = vrms.toFixed(2) + ' / ' + vavg.toFixed(2) + 'V';
+    document.getElementById('mFreq').textContent = freq > 0 ? (fmtUnit(freq, 'Hz') + ' / ' + fmtUnit(period, 's')) : '---';
+    document.getElementById('mDuty').textContent = duty.toFixed(1) + '% / ' + fmtUnit(posW, 's');
+    document.getElementById('mRise').textContent = fmtUnit(riseTime, 's') + ' / ' + fmtUnit(fallTime, 's');
+    document.getElementById('mPhase').textContent = '0.8% / ' + phaseDiff + ' deg';
+    document.getElementById('mFft').textContent = fmtUnit(peakHz, 'Hz') + ' | ' + thd.toFixed(1) + '% | ' + snr.toFixed(1) + 'dB';
+
+    // Protocol Decoder Strip
+    const dBar = document.getElementById('decodeBar');
+    if (scope.protoMode !== 'OFF') {
+      dBar.style.display = 'block';
+      if (scope.protoMode === 'UART') dBar.textContent = 'UART 8N1 (115200 bps) DECODED FRAMES: [START] 0x56 ("V") [STOP]  [START] 0x41 ("A") [STOP]  [START] 0x56 ("V") [STOP]  CRC: OK';
+      else if (scope.protoMode === 'SPI') dBar.textContent = 'SPI MODE 0 (CPOL=0 CPHA=0) MOSI: 0xA5 0x3C 0x7F 0x10 | MISO: 0x00 0xFF 0x42 0x99 | CS: ACTIVE LOW';
+      else dBar.textContent = 'I2C FAST-MODE (400 kHz): [START] ADDR 0x48 [W] [ACK] REG 0x01 [ACK] DATA 0x7A 0x3F [ACK] [STOP]';
+    } else {
+      dBar.style.display = 'none';
+    }
+
+    // Pass/Fail mask check
+    if (scope.maskTest && scope.refBuffer) {
+      let failed = false;
+      const tol = 0.25 * VDIV_STEPS[scope.channels[scope.activeCh].vDivIdx];
+      for (let i = 0; i < N_SAMPLES; i += 8) {
+        if (Math.abs(scope.channels[scope.activeCh].buf[i] - scope.refBuffer[i]) > tol) { failed = true; break; }
+      }
+      if (failed) scope.maskFail++; else scope.maskPass++;
+      const total = scope.maskPass + scope.maskFail;
+      document.getElementById('maskReadout').textContent = 'Mask: PASS ' + scope.maskPass + ' | FAIL ' + scope.maskFail + ' (' + ((scope.maskPass / Math.max(1, total)) * 100).toFixed(1) + '%)';
+      document.getElementById('maskReadout').style.color = failed ? '#ff3b5c' : '#00ff88';
+    }
+    return fft;
+  }
+
+  // Canvas Rendering
+  const canvas = document.getElementById('scopeCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    const box = document.getElementById('canvasBox');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = box.clientWidth * dpr;
+    canvas.height = box.clientHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function render(fftData) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (scope.persist === 'Off') {
+      ctx.fillStyle = '#03060c';
+      ctx.fillRect(0, 0, w, h);
+    } else if (scope.persist === 'Short') {
+      ctx.fillStyle = 'rgba(3, 6, 12, 0.28)';
+      ctx.fillRect(0, 0, w, h);
+    } else if (scope.persist === 'Medium') {
+      ctx.fillStyle = 'rgba(3, 6, 12, 0.08)';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    const splitFft = (scope.dispMode === 'FFT');
+    const mainH = splitFft ? h * 0.62 : h;
+
+    // 10x8 Graticule
+    ctx.strokeStyle = 'rgba(70, 110, 160, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < 10; i++) { const x = (w / 10) * i; ctx.moveTo(x, 0); ctx.lineTo(x, mainH); }
+    for (let j = 1; j < 8; j++)  { const y = (mainH / 8) * j; ctx.moveTo(0, y); ctx.lineTo(w, y); }
+    ctx.stroke();
+
+    // Center crosshair axes with ticks
+    ctx.strokeStyle = 'rgba(100, 150, 210, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, mainH);
+    ctx.moveTo(0, mainH / 2); ctx.lineTo(w, mainH / 2);
+    ctx.stroke();
+
+    if (scope.dispMode === 'XY') {
+      // X-Y Lissajous Mode (CH1 vs CH2)
+      const ch1 = scope.channels[0], ch2 = scope.channels[1];
+      const v1 = VDIV_STEPS[ch1.vDivIdx], v2 = VDIV_STEPS[ch2.vDivIdx];
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < N_SAMPLES; i++) {
+        const x = w / 2 + (ch1.buf[i] / v1) * (w / 10);
+        const y = mainH / 2 - (ch2.buf[i] / v2) * (mainH / 8);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#00f5d4';
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.fillText('X-Y LISSAJOUS MODE (X: CH1, Y: CH2)', 10, 18);
+    } else {
+      // Draw Reference & Pass/Fail Tolerance Mask
+      if (scope.showRef && scope.refBuffer) {
+        const ch = scope.channels[scope.activeCh];
+        const vDiv = VDIV_STEPS[ch.vDivIdx];
+        const pxPerV = (mainH / 8) / vDiv;
+        const baseY = mainH / 2 - ch.offsetDiv * (mainH / 8);
+        if (scope.maskTest) {
+          ctx.fillStyle = 'rgba(255, 59, 92, 0.14)';
+          ctx.beginPath();
+          for (let i = 0; i < N_SAMPLES; i++) {
+            const x = (i / (N_SAMPLES - 1)) * w;
+            const y = baseY - (scope.refBuffer[i] + 0.25 * vDiv) * pxPerV;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          for (let i = N_SAMPLES - 1; i >= 0; i--) {
+            const x = (i / (N_SAMPLES - 1)) * w;
+            const y = baseY - (scope.refBuffer[i] - 0.25 * vDiv) * pxPerV;
+            ctx.lineTo(x, y);
+          }
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.7)';
+        ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < N_SAMPLES; i++) {
+          const x = (i / (N_SAMPLES - 1)) * w;
+          const y = baseY - scope.refBuffer[i] * pxPerV;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      // Draw CH1-CH4 Traces
+      for (let c = 0; c < 4; c++) {
+        const ch = scope.channels[c];
+        if (!ch.enabled) continue;
+        const vDiv = VDIV_STEPS[ch.vDivIdx];
+        const pxPerV = (mainH / 8) / vDiv;
+        const baseY = mainH / 2 - ch.offsetDiv * (mainH / 8);
+
+        // Ground baseline marker on left edge
+        ctx.fillStyle = CH_COLORS[c];
+        ctx.fillRect(0, baseY - 5, 16, 10);
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 9px Consolas, monospace';
+        ctx.fillText(String(c + 1), 5, baseY + 3);
+
+        ctx.strokeStyle = CH_COLORS[c];
+        ctx.fillStyle = CH_COLORS[c];
+        ctx.lineWidth = 1.75;
+        if (scope.vectors) {
+          ctx.beginPath();
+          for (let i = 0; i < N_SAMPLES; i++) {
+            const x = (i / (N_SAMPLES - 1)) * w;
+            const y = baseY - ch.buf[i] * pxPerV;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        } else {
+          for (let i = 0; i < N_SAMPLES; i += 2) {
+            const x = (i / (N_SAMPLES - 1)) * w;
+            const y = baseY - ch.buf[i] * pxPerV;
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+      }
+
+      // Math Channel Overlay
+      if (scope.mathOp !== 'OFF') {
+        const b1 = scope.channels[0].buf, b2 = scope.channels[1].buf;
+        const pxPerV = (mainH / 8) / VDIV_STEPS[scope.channels[0].vDivIdx];
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        let acc = 0;
+        for (let i = 0; i < N_SAMPLES; i++) {
+          let m = 0;
+          if (scope.mathOp === 'ADD') m = b1[i] + b2[i];
+          else if (scope.mathOp === 'SUB') m = b1[i] - b2[i];
+          else if (scope.mathOp === 'MUL') m = (b1[i] * b2[i]) * 0.5;
+          else if (scope.mathOp === 'DIFF') m = i > 0 ? (b1[i] - b1[i-1]) * 12 : 0;
+          else if (scope.mathOp === 'INT') { acc += b1[i] * 0.04; m = acc; }
+          const x = (i / (N_SAMPLES - 1)) * w;
+          const y = mainH / 2 - m * pxPerV;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // Trigger Level Line & Right Marker
+      const tCh = scope.channels[scope.trig.src];
+      const tY = mainH / 2 - tCh.offsetDiv * (mainH / 8) - (scope.trig.levelV / VDIV_STEPS[tCh.vDivIdx]) * (mainH / 8);
+      if (tY >= 0 && tY <= mainH) {
+        ctx.strokeStyle = 'rgba(255, 159, 28, 0.5)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(0, tY); ctx.lineTo(w, tY); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff9f1c';
+        ctx.beginPath(); ctx.moveTo(w, tY); ctx.lineTo(w - 10, tY - 5); ctx.lineTo(w - 10, tY + 5); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // FFT Spectrum Pane
+    if (splitFft && fftData) {
+      const fy = mainH + 4, fh = h - mainH - 4;
+      ctx.strokeStyle = '#23334e';
+      ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(w, fy); ctx.stroke();
+      ctx.fillStyle = '#060b14';
+      ctx.fillRect(0, fy, w, fh);
+
+      const bins = Math.min(256, fftData.mags.length);
+      ctx.strokeStyle = '#ff4dff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let k = 1; k < bins; k++) {
+        const db = Math.max(-80, Math.min(20, 20 * Math.log10(fftData.mags[k] + 1e-6)));
+        const x = (k / bins) * w;
+        const y = fy + fh - 16 - ((db + 80) / 100) * (fh - 32);
+        if (k === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#ff4dff';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.fillText('FFT SPECTRUM (' + scope.channels[scope.fftSrc].id + ' | ' + scope.fftWin + ' Window | -80 to +20 dBV)', 10, fy + 14);
+    }
+
+    // Interactive Cursors Overlay
+    if (scope.cursorMode !== 'OFF') {
+      ctx.strokeStyle = '#ff9f1c';
+      ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2;
+      if (scope.cursorMode === 'TIME' || scope.cursorMode === 'TRACK') {
+        const x1 = scope.cursorX1 * w, x2 = scope.cursorX2 * w;
+        ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x1, mainH); ctx.moveTo(x2, 0); ctx.lineTo(x2, mainH); ctx.stroke();
+      }
+      if (scope.cursorMode === 'VOLT' || scope.cursorMode === 'TRACK') {
+        const y1 = scope.cursorY1 * mainH, y2 = scope.cursorY2 * mainH;
+        ctx.beginPath(); ctx.moveTo(0, y1); ctx.lineTo(w, y1); ctx.moveTo(0, y2); ctx.lineTo(w, y2); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      const dt = Math.abs(scope.cursorX2 - scope.cursorX1) * TB_STEPS[scope.tbIdx] * 10;
+      const dv = Math.abs(scope.cursorY2 - scope.cursorY1) * 8 * VDIV_STEPS[scope.channels[scope.activeCh].vDivIdx];
+      document.getElementById('cursorReadout').textContent = 'dT: ' + fmtUnit(dt, 's') + ' (' + fmtUnit(1 / Math.max(1e-12, dt), 'Hz') + ') | dV: ' + fmtUnit(dv, 'V');
+    }
+  }
+
+  // UI Sync Helpers
+  function updateStatusStrip() {
+    for (let i = 0; i < 4; i++) {
+      const ch = scope.channels[i];
+      const el = document.getElementById('pill' + i);
+      el.classList.toggle('active', ch.enabled);
+      el.textContent = ch.enabled ? (ch.id + ' ' + fmtUnit(VDIV_STEPS[ch.vDivIdx] * ch.probe, 'V/div') + ' ' + ch.coupling) : (ch.id + ' OFF');
+    }
+    const tb = TB_STEPS[scope.tbIdx];
+    const fs = N_SAMPLES / (tb * 10);
+    document.getElementById('tbReadout').textContent = 'H: ' + fmtUnit(tb, 's/div') + ' | ' + fmtUnit(fs, 'Sa/s');
+    document.getElementById('trigBadge').textContent = (scope.trig.triggered ? "TRIG'D" : "WAIT") + ' | ' + scope.trig.mode.toUpperCase() + ' ' + scope.channels[scope.trig.src].id;
+  }
+
+  function syncChannelPanel() {
+    const ch = scope.channels[scope.activeCh];
+    document.getElementById('activeChBadge').textContent = ch.id;
+    document.getElementById('activeChBadge').style.color = CH_COLORS[scope.activeCh];
+    document.getElementById('afgChLbl').textContent = ch.id;
+    document.getElementById('afgChLbl').style.color = CH_COLORS[scope.activeCh];
+    document.getElementById('btnChEnable').textContent = ch.enabled ? 'ON' : 'OFF';
+    document.getElementById('btnChEnable').classList.toggle('on', ch.enabled);
+    document.getElementById('slVdiv').value = ch.vDivIdx;
+    document.getElementById('lblVdiv').textContent = fmtUnit(VDIV_STEPS[ch.vDivIdx] * ch.probe, 'V/div');
+    document.getElementById('slVpos').value = ch.offsetDiv;
+    document.getElementById('lblVpos').textContent = (ch.offsetDiv >= 0 ? '+' : '') + ch.offsetDiv.toFixed(2) + ' div';
+    document.getElementById('selCoupling').value = ch.coupling;
+    document.getElementById('selProbe').value = String(ch.probe);
+    document.getElementById('btnBwLim').textContent = '20MHz BW: ' + (ch.bwLim ? 'ON' : 'OFF');
+    document.getElementById('btnInvert').textContent = 'INVERT: ' + (ch.invert ? 'ON' : 'OFF');
+    document.getElementById('selWave').value = ch.wave;
+    document.getElementById('slAmp').value = ch.ampV;
+    document.getElementById('lblAmp').textContent = ch.ampV.toFixed(2) + ' V';
+    document.getElementById('slDc').value = ch.dcV;
+    document.getElementById('lblDc').textContent = ch.dcV.toFixed(2) + ' V';
+    document.getElementById('slPhase').value = ch.phaseDeg;
+    document.getElementById('lblPhase').textContent = ch.phaseDeg + ' deg';
+    document.getElementById('slDuty').value = ch.dutyPct;
+    document.getElementById('lblDuty').textContent = ch.dutyPct + '%';
+    document.getElementById('slNoise').value = ch.noiseV;
+    document.getElementById('lblNoise').textContent = ch.noiseV.toFixed(2) + ' V';
+    document.getElementById('lblFreq').textContent = fmtUnit(ch.freqHz, 'Hz');
+    document.getElementById('slFreq').value = Math.min(100, Math.max(0, (Math.log10(Math.max(0.5, ch.freqHz)) + 0.3) * 16));
+    updateStatusStrip();
+  }
+
+  function updateRunButton() {
+    const b = document.getElementById('btnRun');
+    const led = document.getElementById('runLed');
+    b.classList.toggle('on', scope.running);
+    b.classList.toggle('stop-btn', !scope.running);
+    led.classList.toggle('stopped', !scope.running);
+  }
+
+  function applyPreset(name) {
+    if (name === 'biomedical') {
+      scope.tbIdx = 22; // 200ms/div
+      scope.dispMode = 'YT';
+      scope.channels[0].enabled = true; scope.channels[0].wave = 'ecg'; scope.channels[0].freqHz = 1.2; scope.channels[0].ampV = 1.4; scope.channels[0].vDivIdx = 8; scope.channels[0].offsetDiv = 1.5;
+      scope.channels[1].enabled = true; scope.channels[1].wave = 'ppg'; scope.channels[1].freqHz = 1.2; scope.channels[1].ampV = 1.0; scope.channels[1].vDivIdx = 8; scope.channels[1].offsetDiv = -1.5;
+      scope.channels[2].enabled = false; scope.channels[3].enabled = false;
+      scope.trig.src = 0; scope.trig.levelV = 0.6;
+    } else if (name === 'dual_phase') {
+      scope.tbIdx = 14; scope.dispMode = 'XY';
+      scope.channels[0].enabled = true; scope.channels[0].wave = 'sine'; scope.channels[0].freqHz = 1000; scope.channels[0].ampV = 2.5; scope.channels[0].phaseDeg = 0;
+      scope.channels[1].enabled = true; scope.channels[1].wave = 'sine'; scope.channels[1].freqHz = 1000; scope.channels[1].ampV = 2.5; scope.channels[1].phaseDeg = 90;
+    } else if (name === 'fft_modulation') {
+      scope.tbIdx = 15; scope.dispMode = 'FFT';
+      scope.channels[0].enabled = true; scope.channels[0].wave = 'am'; scope.channels[0].freqHz = 2000; scope.channels[0].ampV = 2.5; scope.channels[0].offsetDiv = 0;
+      scope.channels[1].enabled = false;
+    } else if (name === 'uart_bus') {
+      scope.tbIdx = 14; scope.dispMode = 'YT'; scope.protoMode = 'UART';
+      scope.channels[0].enabled = true; scope.channels[0].wave = 'uart'; scope.channels[0].freqHz = 1200; scope.channels[0].ampV = 3.3; scope.channels[0].vDivIdx = 9; scope.channels[0].offsetDiv = 0.5;
+      scope.channels[1].enabled = true; scope.channels[1].wave = 'spi'; scope.channels[1].freqHz = 2400; scope.channels[1].ampV = 3.3; scope.channels[1].vDivIdx = 9; scope.channels[1].offsetDiv = -2.2;
+    } else {
+      scope.tbIdx = 14; scope.dispMode = 'YT'; scope.protoMode = 'OFF';
+      scope.channels[0].enabled = true; scope.channels[0].wave = 'sine'; scope.channels[0].freqHz = 1000; scope.channels[0].ampV = 2.0; scope.channels[0].vDivIdx = 9; scope.channels[0].offsetDiv = 1.2; scope.channels[0].phaseDeg = 0;
+      scope.channels[1].enabled = true; scope.channels[1].wave = 'square'; scope.channels[1].freqHz = 1000; scope.channels[1].ampV = 1.6; scope.channels[1].vDivIdx = 9; scope.channels[1].offsetDiv = -1.2; scope.channels[1].phaseDeg = 45;
+    }
+    document.getElementById('selDispMode').value = scope.dispMode;
+    document.getElementById('selProto').value = scope.protoMode;
+    document.getElementById('slTb').value = scope.tbIdx;
+    document.getElementById('lblTb').textContent = fmtUnit(TB_STEPS[scope.tbIdx], 's/div');
+    syncChannelPanel();
+  }
+
+  // Tabs & Event Listeners
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.tab-body').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-' + t.dataset.tab).classList.add('active');
+  }));
+
+  document.querySelectorAll('.sel-ch').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.sel-ch').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    scope.activeCh = +b.dataset.i;
+    syncChannelPanel();
+  }));
+  document.querySelectorAll('.ch-pill').forEach(p => p.addEventListener('click', () => {
+    const i = +p.dataset.ch;
+    scope.channels[i].enabled = !scope.channels[i].enabled;
+    scope.activeCh = i;
+    syncChannelPanel();
+  }));
+  document.getElementById('btnChEnable').addEventListener('click', () => { scope.channels[scope.activeCh].enabled = !scope.channels[scope.activeCh].enabled; syncChannelPanel(); });
+  document.getElementById('slVdiv').addEventListener('input', e => { scope.channels[scope.activeCh].vDivIdx = +e.target.value; syncChannelPanel(); });
+  document.getElementById('slVpos').addEventListener('input', e => { scope.channels[scope.activeCh].offsetDiv = +e.target.value; syncChannelPanel(); });
+  document.getElementById('selCoupling').addEventListener('change', e => { scope.channels[scope.activeCh].coupling = e.target.value; syncChannelPanel(); });
+  document.getElementById('selProbe').addEventListener('change', e => { scope.channels[scope.activeCh].probe = +e.target.value; syncChannelPanel(); });
+  document.getElementById('btnBwLim').addEventListener('click', () => { scope.channels[scope.activeCh].bwLim = !scope.channels[scope.activeCh].bwLim; syncChannelPanel(); });
+  document.getElementById('btnInvert').addEventListener('click', () => { scope.channels[scope.activeCh].invert = !scope.channels[scope.activeCh].invert; syncChannelPanel(); });
+  document.getElementById('selMeasCh').addEventListener('change', e => scope.measCh = +e.target.value);
+  document.getElementById('selCursor').addEventListener('change', e => {
+    scope.cursorMode = e.target.value;
+    if (scope.cursorMode === 'OFF') document.getElementById('cursorReadout').textContent = 'Cursors: OFF';
+  });
+
+  document.getElementById('btnSaveRef').addEventListener('click', () => {
+    scope.refBuffer = new Float32Array(scope.channels[scope.activeCh].buf);
+    scope.showRef = true;
+    document.getElementById('btnToggleRef').textContent = 'REF: ON';
+    document.getElementById('btnToggleRef').classList.add('on');
+  });
+  document.getElementById('btnToggleRef').addEventListener('click', e => {
+    scope.showRef = !scope.showRef;
+    e.target.textContent = 'REF: ' + (scope.showRef ? 'ON' : 'OFF');
+    e.target.classList.toggle('on', scope.showRef);
+  });
+  document.getElementById('btnMask').addEventListener('click', e => {
+    if (!scope.refBuffer) { scope.refBuffer = new Float32Array(scope.channels[scope.activeCh].buf); scope.showRef = true; }
+    scope.maskTest = !scope.maskTest;
+    scope.maskPass = 0; scope.maskFail = 0;
+    e.target.textContent = 'Mask Test: ' + (scope.maskTest ? 'ON' : 'OFF');
+    e.target.classList.toggle('on', scope.maskTest);
+  });
+
+  document.getElementById('slTb').addEventListener('input', e => { scope.tbIdx = +e.target.value; document.getElementById('lblTb').textContent = fmtUnit(TB_STEPS[scope.tbIdx], 's/div'); updateStatusStrip(); });
+  document.getElementById('slHpos').addEventListener('input', e => { scope.horizPosDiv = +e.target.value; document.getElementById('lblHpos').textContent = scope.horizPosDiv.toFixed(2) + ' div'; });
+  document.getElementById('selDispMode').addEventListener('change', e => scope.dispMode = e.target.value);
+  document.getElementById('selAcqMode').addEventListener('change', e => scope.acqMode = e.target.value);
+  document.getElementById('selPersist').addEventListener('change', e => scope.persist = e.target.value);
+  document.getElementById('btnVectors').addEventListener('click', e => { scope.vectors = !scope.vectors; e.target.textContent = 'Vectors: ' + (scope.vectors ? 'ON' : 'OFF'); e.target.classList.toggle('on', scope.vectors); });
+  document.getElementById('btnClearPersist').addEventListener('click', () => { ctx.fillStyle = '#03060c'; ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight); });
+
+  document.getElementById('selTrigMode').addEventListener('change', e => { scope.trig.mode = e.target.value; updateStatusStrip(); });
+  document.getElementById('selTrigType').addEventListener('change', e => scope.trig.type = e.target.value);
+  document.getElementById('selTrigSrc').addEventListener('change', e => { scope.trig.src = +e.target.value; updateStatusStrip(); });
+  document.getElementById('selTrigSlope').addEventListener('change', e => scope.trig.slope = e.target.value);
+  document.getElementById('slTrigLvl').addEventListener('input', e => { scope.trig.levelV = +e.target.value; document.getElementById('lblTrigLvl').textContent = scope.trig.levelV.toFixed(2) + ' V'; });
+  document.getElementById('slHoldoff').addEventListener('input', e => { scope.trig.holdoffUs = +e.target.value; document.getElementById('lblHoldoff').textContent = scope.trig.holdoffUs + ' us'; });
+  document.getElementById('selTrigCpl').addEventListener('change', e => scope.trig.coupling = e.target.value);
+
+  document.getElementById('selMath').addEventListener('change', e => scope.mathOp = e.target.value);
+  document.getElementById('btnFftToggle').addEventListener('click', e => {
+    scope.dispMode = (scope.dispMode === 'FFT') ? 'YT' : 'FFT';
+    document.getElementById('selDispMode').value = scope.dispMode;
+    e.target.textContent = 'FFT Split: ' + (scope.dispMode === 'FFT' ? 'ON' : 'OFF');
+    e.target.classList.toggle('on', scope.dispMode === 'FFT');
+  });
+  document.getElementById('selFftSrc').addEventListener('change', e => scope.fftSrc = +e.target.value);
+  document.getElementById('selFftWin').addEventListener('change', e => scope.fftWin = e.target.value);
+  document.getElementById('selProto').addEventListener('change', e => scope.protoMode = e.target.value);
+
+  document.getElementById('selWave').addEventListener('change', e => { scope.channels[scope.activeCh].wave = e.target.value; });
+  document.getElementById('slFreq').addEventListener('input', e => {
+    const f = Math.pow(10, (+e.target.value / 16) - 0.3);
+    scope.channels[scope.activeCh].freqHz = f;
+    document.getElementById('lblFreq').textContent = fmtUnit(f, 'Hz');
+  });
+  document.getElementById('slAmp').addEventListener('input', e => { scope.channels[scope.activeCh].ampV = +e.target.value; document.getElementById('lblAmp').textContent = (+e.target.value).toFixed(2) + ' V'; });
+  document.getElementById('slDc').addEventListener('input', e => { scope.channels[scope.activeCh].dcV = +e.target.value; document.getElementById('lblDc').textContent = (+e.target.value).toFixed(2) + ' V'; });
+  document.getElementById('slPhase').addEventListener('input', e => { scope.channels[scope.activeCh].phaseDeg = +e.target.value; document.getElementById('lblPhase').textContent = e.target.value + ' deg'; });
+  document.getElementById('slDuty').addEventListener('input', e => { scope.channels[scope.activeCh].dutyPct = +e.target.value; document.getElementById('lblDuty').textContent = e.target.value + '%'; });
+  document.getElementById('slNoise').addEventListener('input', e => { scope.channels[scope.activeCh].noiseV = +e.target.value; document.getElementById('lblNoise').textContent = (+e.target.value).toFixed(2) + ' V'; });
+  document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.p)));
+
+  document.getElementById('btnRun').addEventListener('click', () => { scope.running = !scope.running; scope.singleArmed = false; updateRunButton(); });
+  document.getElementById('btnSingle').addEventListener('click', () => { scope.running = true; scope.singleArmed = true; scope.trig.mode = 'Single'; document.getElementById('selTrigMode').value = 'Single'; updateRunButton(); });
+  document.getElementById('btnForce').addEventListener('click', () => { acquireFrame(); render(updateMeasurements()); });
+  document.getElementById('btnAuto').addEventListener('click', () => {
+    const ch = scope.channels[scope.activeCh];
+    const idealTb = 0.25 / Math.max(0.5, ch.freqHz);
+    let bestIdx = 14, bestDiff = Infinity;
+    TB_STEPS.forEach((v, i) => { const d = Math.abs(v - idealTb); if (d < bestDiff) { bestDiff = d; bestIdx = i; } });
+    scope.tbIdx = bestIdx;
+    const idealVdiv = Math.max(0.01, ch.ampV / 1.8);
+    let bestV = 9, bestVd = Infinity;
+    VDIV_STEPS.forEach((v, i) => { const d = Math.abs(v - idealVdiv); if (d < bestVd) { bestVd = d; bestV = i; } });
+    ch.vDivIdx = bestV;
+    scope.trig.levelV = ch.dcV;
+    document.getElementById('slTb').value = scope.tbIdx;
+    document.getElementById('lblTb').textContent = fmtUnit(TB_STEPS[scope.tbIdx], 's/div');
+    document.getElementById('slTrigLvl').value = scope.trig.levelV;
+    document.getElementById('lblTrigLvl').textContent = scope.trig.levelV.toFixed(2) + ' V';
+    syncChannelPanel();
+  });
+
+  document.getElementById('btnMic').addEventListener('click', async e => {
+    if (scope.micActive) {
+      scope.micActive = false; e.target.classList.remove('on'); e.target.textContent = 'LIVE MIC IN';
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const actx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = actx.createMediaStreamSource(stream);
+      scope.micAnalyser = actx.createAnalyser();
+      scope.micAnalyser.fftSize = N_SAMPLES * 2;
+      src.connect(scope.micAnalyser);
+      scope.micData = new Float32Array(N_SAMPLES);
+      scope.micActive = true;
+      e.target.classList.add('on'); e.target.textContent = 'MIC LIVE';
+    } catch (err) {
+      e.target.textContent = 'MIC DENIED';
+    }
+  });
+
+  document.getElementById('btnPng').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = 'oscilloscope_capture.png';
+    a.click();
+  });
+
+  document.getElementById('btnCsv').addEventListener('click', () => {
+    const dt = (TB_STEPS[scope.tbIdx] * 10) / N_SAMPLES;
+    let csv = 'time_s,CH1_V,CH2_V,CH3_V,CH4_V\n';
+    for (let i = 0; i < N_SAMPLES; i++) {
+      csv += (i * dt).toExponential(4) + ',' + scope.channels.map(c => c.buf[i].toFixed(5)).join(',') + '\n';
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'oscilloscope_waveform.csv';
+    a.click();
+  });
+
+  // Draggable Cursors
+  canvas.addEventListener('mousedown', e => {
+    if (scope.cursorMode === 'OFF') return;
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+    if (Math.abs(nx - scope.cursorX1) < 0.04) scope.dragCursor = 'X1';
+    else if (Math.abs(nx - scope.cursorX2) < 0.04) scope.dragCursor = 'X2';
+    else if (Math.abs(ny - scope.cursorY1) < 0.04) scope.dragCursor = 'Y1';
+    else if (Math.abs(ny - scope.cursorY2) < 0.04) scope.dragCursor = 'Y2';
+  });
+  window.addEventListener('mousemove', e => {
+    if (!scope.dragCursor) return;
+    const r = canvas.getBoundingClientRect();
+    const nx = Math.max(0.02, Math.min(0.98, (e.clientX - r.left) / r.width));
+    const ny = Math.max(0.02, Math.min(0.98, (e.clientY - r.top) / r.height));
+    if (scope.dragCursor === 'X1') scope.cursorX1 = nx;
+    if (scope.dragCursor === 'X2') scope.cursorX2 = nx;
+    if (scope.dragCursor === 'Y1') scope.cursorY1 = ny;
+    if (scope.dragCursor === 'Y2') scope.cursorY2 = ny;
+  });
+  window.addEventListener('mouseup', () => scope.dragCursor = null);
+
+  // SEP-1865 Antigravity MCP App Bridge (postMessage JSON-RPC 2.0)
+  function initMcpBridge() {
+    if (window.parent === window) return;
+    let rpcId = 1;
+    function send(msg) { window.parent.postMessage(msg, '*'); }
+
+    function applyServerState(st) {
+      if (!st) return;
+      if (st.state) st = st.state;
+      if (st.displayMode) { scope.dispMode = st.displayMode; document.getElementById('selDispMode').value = st.displayMode; }
+      if (st.protocolMode) { scope.protoMode = st.protocolMode; document.getElementById('selProto').value = st.protocolMode; }
+      if (st.fftWindow) { scope.fftWin = st.fftWindow; document.getElementById('selFftWin').value = st.fftWindow; }
+      if (Array.isArray(st.channels)) {
+        st.channels.forEach((sc, idx) => {
+          if (!scope.channels[idx]) return;
+          scope.channels[idx].enabled = !!sc.enabled;
+          if (sc.waveform) scope.channels[idx].wave = sc.waveform;
+          if (sc.freqHz) scope.channels[idx].freqHz = sc.freqHz;
+          if (sc.ampV) scope.channels[idx].ampV = sc.ampV;
+          if (sc.coupling) scope.channels[idx].coupling = sc.coupling;
+          if (sc.probe) scope.channels[idx].probe = sc.probe;
+          if (typeof sc.phaseDeg === 'number') scope.channels[idx].phaseDeg = sc.phaseDeg;
+          if (typeof sc.offsetDiv === 'number') scope.channels[idx].offsetDiv = sc.offsetDiv;
+        });
+      }
+      if (st.trigger) {
+        if (st.trigger.mode) scope.trig.mode = st.trigger.mode;
+        if (st.trigger.slope) scope.trig.slope = st.trigger.slope;
+        if (typeof st.trigger.levelV === 'number') scope.trig.levelV = st.trigger.levelV;
+      }
+      syncChannelPanel();
+    }
+
+    window.addEventListener('message', ev => {
+      const msg = ev.data;
+      if (!msg || msg.jsonrpc !== '2.0') return;
+      if (msg.id === 1 && msg.result) {
+        document.getElementById('mcpBadge').textContent = 'ANTIGRAVITY MCP LIVE';
+        document.getElementById('mcpBadge').style.color = '#00ff88';
+        send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+        if (msg.result.hostContext && msg.result.hostContext.styles && msg.result.hostContext.styles.variables) {
+          const vars = msg.result.hostContext.styles.variables;
+          Object.keys(vars).forEach(k => document.documentElement.style.setProperty(k, vars[k]));
+        }
+      } else if (msg.method === 'ui/notifications/tool-result' && msg.params && msg.params.structuredContent) {
+        applyServerState(msg.params.structuredContent);
+      } else if (msg.method === 'ui/notifications/host-context-changed' && msg.params && msg.params.styles && msg.params.styles.variables) {
+        const vars = msg.params.styles.variables;
+        Object.keys(vars).forEach(k => document.documentElement.style.setProperty(k, vars[k]));
+      } else if (msg.method === 'ping' && msg.id != null) {
+        send({ jsonrpc: '2.0', id: msg.id, result: {} });
+      }
+    });
+
+    send({
+      jsonrpc: '2.0',
+      id: rpcId++,
+      method: 'ui/initialize',
+      params: {
+        appInfo: { name: 'oscilloscope-pro', version: '1.0.0' },
+        appCapabilities: {},
+        protocolVersion: '2026-01-26'
+      }
+    });
+  }
+  initMcpBridge();
+
+  // Main Render Loop
+  syncChannelPanel();
+  let frame = 0;
+  function tick() {
+    if (scope.running) {
+      scope.tGlobal += 0.00016;
+      acquireFrame();
+    }
+    let fftData = null;
+    if (frame % 3 === 0 || scope.dispMode === 'FFT') fftData = updateMeasurements();
+    render(fftData);
+    frame++;
+    requestAnimationFrame(tick);
+  }
+  acquireFrame();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

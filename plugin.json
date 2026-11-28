@@ -1,0 +1,17 @@
+{
+  "name": "oscilloscope-pro",
+  "displayName": "Oscilloscope Pro (4-Ch DSO)",
+  "version": "1.0.0",
+  "description": "Full-featured 4-channel Digital Storage Oscilloscope, FFT Spectrum Analyzer, Arbitrary Function Generator, and Serial Protocol Decoder built to replace a traditional benchtop oscilloscope inside Antigravity.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Vinay Kavalipurapu",
+    "url": "https://github.com/Vinays-repo"
+  },
+  "repository": "https://github.com/Vinays-repo/oscilloscope-antigravity-plugin",
+  "suggestedPrompts": [
+    "Open the 4-channel oscilloscope and inject a 1 kHz sine wave on CH1 and a 1 kHz square wave on CH2",
+    "Run an FFT spectrum analysis on a 500 Hz AM-modulated signal and report THD and SNR",
+    "Configure the oscilloscope for biomedical ECG + PPG dual-channel capture with rising-edge trigger"
+  ]
+}

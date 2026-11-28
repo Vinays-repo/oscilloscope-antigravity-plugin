@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "dso": {
+      "command": "${PLUGIN_ROOT}/bin/oscilloscope-mcp.exe",
+      "args": [
+        "--ui=${PLUGIN_ROOT}/ui/oscilloscope.html"
+      ]
+    }
+  }
+}
