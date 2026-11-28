@@ -1,6 +1,19 @@
-# Oscilloscope Pro - Antigravity 4-Channel DSO Plugin
+# Oscilloscope Pro - Universal HTML5 4-Channel DSO & Web Plugin
 
-A full-featured 4-Channel Mixed-Domain Digital Storage Oscilloscope (DSO), Real-Time 1024-pt FFT Spectrum Analyzer, Arbitrary Function Generator (AFG), and Serial Protocol Decoder built as an Antigravity MCP App plugin (`ui://oscilloscope/app.html`) to replace a traditional benchtop oscilloscope.
+A full-featured 4-Channel Mixed-Domain Digital Storage Oscilloscope (DSO), Real-Time 1024-pt FFT Spectrum Analyzer, Arbitrary Function Generator (AFG), and Serial Protocol Decoder that **runs natively on ANY computer (Windows, macOS, Linux) in any browser** as a standalone HTML5 application or drop-in HTML/JS web plugin, with optional Antigravity MCP App integration.
+
+## Quick Start (Any Computer - Zero Installation)
+
+1. **Standalone App**: Download or clone this repository and double-click `index.html` in Chrome, Edge, Firefox, or Safari. Works 100% offline with zero external dependencies.
+2. **Embeddable HTML Plugin**: Drop `index.html` and `oscilloscope-plugin.js` into any web project:
+   ```html
+   <div data-oscilloscope-plugin data-height="700px"></div>
+   <script src="oscilloscope-plugin.js"></script>
+   ```
+   Or mount programmatically:
+   ```js
+   OscilloscopeProPlugin.mount('#scope-container', { src: './index.html', height: '720px' });
+   ```
 
 ## Features Replacing a Traditional Benchtop Oscilloscope
 
@@ -11,20 +24,11 @@ A full-featured 4-Channel Mixed-Domain Digital Storage Oscilloscope (DSO), Real-
 - **Real-Time Math, Reference & Mask Testing**: `CH1+CH2`, `CH1-CH2`, `CH1*CH2`, `d(CH1)/dt`, `Integral(CH1)`, Reference waveform overlay, and automated Pass/Fail tolerance mask testing with live counters.
 - **20 Automated Measurements & Interactive Cursors**: Vpp, Vmax, Vmin, Vrms, Vavg, Frequency, Period, Duty Cycle, +Width, Rise/Fall Time (10-90%), Overshoot, Phase, plus draggable Time (`dT`, `1/dT`) and Voltage (`dV`) cursors.
 - **1024-pt Radix-2 FFT Spectrum Analyzer**: Selectable `Hann`, `Hamming`, `Blackman`, `Flat-Top`, and `Rectangular` windows with Peak Frequency, dBV, THD %, and SNR dB readout.
-- **Built-in 4-Ch Arbitrary Function Generator & Hardware Mic Input**: 16 built-in waveforms (Sine, Square, Triangle, Sawtooth, Pulse, Sinc, Chirp, AM, FM, PWM, White Noise, Biomedical ECG, Biomedical PPG, UART, SPI, I2C), live WebAudio microphone/line-in capture, Serial Protocol Decoder (`UART`/`SPI`/`I2C`), and PNG/CSV export.
-- **Native Antigravity MCP Server**: Zero-dependency C# (.NET) JSON-RPC 2.0 stdio server (`oscilloscope-mcp.exe`) exposing `open_oscilloscope`, `configure_channel`, `configure_trigger`, `get_measurements`, and `run_fft` tools with `aux_pane` and `global` Antigravity entrypoints.
+- **Built-in 4-Ch Arbitrary Function Generator & Live Soundcard/Mic Input**: 16 built-in waveforms (Sine, Square, Triangle, Sawtooth, Pulse, Sinc, Chirp, AM, FM, PWM, White Noise, Biomedical ECG, Biomedical PPG, UART, SPI, I2C), live WebAudio microphone/line-in hardware capture, Serial Protocol Decoder (`UART`/`SPI`/`I2C`), and PNG/CSV export.
 
-## Build & Install in Antigravity
+## Optional: Antigravity MCP Plugin Support
 
-```powershell
-# Compile the zero-dependency C# MCP server
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /reference:System.Web.Extensions.dll /out:bin\oscilloscope-mcp.exe src\OscilloscopeMcpServer.cs
-
-# Run automated MCP JSON-RPC 2.0 verification suite
-powershell -ExecutionPolicy Bypass -File tests\test_mcp_protocol.ps1
-```
-
-Copy the plugin directory to `~/.gemini/config/plugins/oscilloscope-pro/` to load automatically in Antigravity.
+Also includes `plugin.json`, `mcp_config.json`, `OscilloscopeMcpServer.cs`, `SKILL.md`, and `test_mcp_protocol.ps1` for optional native Antigravity side-pane integration.
 
 ## License
 
